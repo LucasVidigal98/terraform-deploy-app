@@ -1,0 +1,41 @@
+name: Publicar pacote IaC
+
+on:
+  push:
+    branches: [release]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirmar o merge de um PR para release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --paginate --slurp |
+            jq -e --arg sha "$GITHUB_SHA" \
+              'any(.[][]; .base.ref == "release" and .merged_at != null and .merge_commit_sha == $sha)'
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Empacotar Terraform e lockfile
+        run: |
+          git archive --format=tar.gz --output="iac-$GITHUB_SHA.tar.gz" \
+            "$GITHUB_SHA" 'terraform-iac/*.tf' terraform-iac/.terraform.lock.hcl
+          sha256sum "iac-$GITHUB_SHA.tar.gz" > SHA256SUMS
+          printf 'SHA do commit: %s\nID da execução: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: iac-${{ github.sha }}
+          path: |
+            iac-${{ github.sha }}.tar.gz
+            SHA256SUMS
+          if-no-files-found: error

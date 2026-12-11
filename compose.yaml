@@ -1,0 +1,11 @@
+services:
+  backend:
+    build: ./backend
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_started
+        restart: true
+    ports:
+      - "127.0.0.1:8080:8080"

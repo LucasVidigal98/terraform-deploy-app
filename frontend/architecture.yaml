@@ -1,0 +1,39 @@
+project:
+  name: corporate-lab-frontend
+  framework: Angular 22.3.3 (CLI 22.3.1)
+  node_version: 22.23.2 (local development; compatible with Angular 22)
+  package_manager: npm
+  rendering: SPA
+  deployment_target: static files served by NGINX in a container
+  development_environment: local npm scripts
+
+architecture:
+  standalone: true
+  source_layout: src/app
+  organization: one root page and a small API service
+  routing: none (single page)
+  naming: Angular CLI defaults
+
+ui:
+  language: Portuguese (Brazil)
+  design_system: none
+  forms: none
+  state: component-local Angular signals
+  accessibility: semantic HTML, keyboard operation, visible focus, announced request status
+
+integrations:
+  - "Angular HttpClient GET /api/hello returning { message: string }"
+  - NGINX on port 8080; /api/* proxies to http://backend:8080/ with the /api prefix removed
+  - Static /healthz response for container and Kubernetes probes
+
+quality:
+  build: Angular CLI production build
+  tests: Vitest (Angular CLI default)
+  lint: none selected
+
+decisions:
+  - Use Angular 22.3.3 because it is currently supported and the available Node 22.23.2 meets its documented Node requirement.
+  - Use a relative API URL so the same build works behind NGINX in Compose and Kubernetes.
+  - Keep the single-screen frontend free of routing, state libraries, UI libraries, and runtime configuration.
+
+open_questions: []

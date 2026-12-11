@@ -1,0 +1,63 @@
+﻿<div class="site-shell">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>LABORATÓRIO CORPORATIVO</span>
+    </div>
+  </header>
+
+  <main id="conteudo" class="main-layout">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">PLATAFORMA DE APLICAÇÕES</p>
+      <h1 id="page-title">Laboratório de Azure e AKS</h1>
+      <p class="intro-copy">Valide a comunicação entre o NGINX e o backend Spring Boot.</p>
+    </section>
+
+    <section
+      class="response-card"
+      aria-labelledby="response-title"
+      [attr.aria-busy]="isLoading()"
+    >
+      <div class="card-topline">
+        <div>
+          <p class="card-eyebrow">TESTE DE CONEXÃO</p>
+          <h2 id="response-title">Resposta do backend</h2>
+        </div>
+
+        <span class="connection-status" aria-hidden="true">
+          @if (isLoading()) {
+            <span class="status-dot status-dot--loading"></span>
+            Conectando
+          } @else if (errorMessage()) {
+            <span class="status-dot status-dot--error"></span>
+            Sem conexão
+          } @else {
+            <span class="status-dot status-dot--ready"></span>
+            Conectado
+          }
+        </span>
+      </div>
+
+      <div class="endpoint-row">
+        <span>ENDPOINT</span>
+        <code>GET /api/hello</code>
+      </div>
+
+      <div class="response-output">
+        @if (isLoading()) {
+          <p class="output-message" role="status">Consultando o backend…</p>
+        } @else if (errorMessage()) {
+          <p class="output-message output-message--error" role="alert">{{ errorMessage() }}</p>
+        } @else {
+          <p class="output-message" role="status">{{ message() }}</p>
+        }
+      </div>
+
+      <button class="refresh-button" type="button" (click)="loadMessage()" [disabled]="isLoading()">
+        Atualizar resposta
+      </button>
+    </section>
+  </main>
+</div>

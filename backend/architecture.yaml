@@ -1,0 +1,52 @@
+project:
+  language: java
+  spring_boot_version: 4.2.0
+  java_version: 21
+  build_tool: maven
+  build_dsl: xml
+  packaging: jar
+  configuration_format: yaml
+  group: com.example
+  artifact: backend
+  package_name: com.example.backend
+  development_environment: docker
+
+architecture:
+  style: minimal-spring-mvc
+  organization: feature-first
+  source_layout: src/main/java
+  package_naming: lowercase
+
+api:
+  style: rest
+  routes:
+    - method: GET
+      path: /hello
+      response: '{"message":"string"}'
+    - method: GET
+      path: /actuator/health
+      response: Spring Boot Actuator health JSON
+  proxy: NGINX removes /api before forwarding requests to Spring
+
+dependencies:
+  - org.springframework.boot:spring-boot-starter-webmvc
+  - org.springframework.boot:spring-boot-starter-actuator
+  - org.springframework.boot:spring-boot-starter-webmvc-test (test)
+
+integrations: []
+
+docker:
+  development: false
+  app_container: true
+  compose: false
+  build_image: Java 21 Maven
+  runtime_image: Java 21 JRE
+  runtime_user: non-root
+
+decisions:
+  - Spring Boot 4.2.0 is the latest stable version listed in the official documentation as of 2026-12-10 and supports Java 21.
+  - The Initializr metadata endpoint was unreachable from this environment, so the project files were created manually using the official Spring Boot 4 starter names.
+  - No authentication or persistence is included.
+
+open_questions:
+  - Initializr dependency metadata IDs could not be confirmed because start.spring.io was unreachable.

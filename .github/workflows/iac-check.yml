@@ -1,0 +1,67 @@
+name: Validar IaC
+
+on:
+  pull_request:
+    branches: [release]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.14.3"
+          terraform_wrapper: false
+      - run: |
+          terraform fmt -check -recursive terraform-iac
+          terraform fmt -check terraform-qa
+          terraform fmt -check terraform-prd
+          terraform -chdir=terraform-iac init -backend=false -input=false -lockfile=readonly
+          terraform -chdir=terraform-iac validate
+          terraform -chdir=terraform-iac test
+
+  dev-plan:
+    needs: validate
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: dev-pr-plan
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      ARM_USE_OIDC: "true"
+      ARM_USE_CLI: "false"
+      ARM_USE_AZUREAD: "true"
+      TF_STATE_ACCOUNT: ${{ vars.TF_STATE_ACCOUNT }}
+      TF_STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
+      TF_VAR_acr_suffix: ${{ vars.TF_ACR_SUFFIX }}
+    defaults:
+      run:
+        working-directory: terraform-iac
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.14.3"
+          terraform_wrapper: false
+      - run: |
+          terraform init -input=false -lockfile=readonly \
+            -backend-config="storage_account_name=$TF_STATE_ACCOUNT" \
+            -backend-config="container_name=$TF_STATE_CONTAINER" \
+            -backend-config="key=dev-pr-plan.tfstate"
+          terraform plan -input=false -lock=false -refresh=false -no-color -var-file=dev.tfvars

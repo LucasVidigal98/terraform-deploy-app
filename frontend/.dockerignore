@@ -1,0 +1,9 @@
+node_modules
+dist
+.angular
+.git
+.vscode
+AGENTS.md
+README.md
+architecture.yaml
+npm-debug.log*

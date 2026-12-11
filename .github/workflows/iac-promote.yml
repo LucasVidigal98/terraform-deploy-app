@@ -1,0 +1,99 @@
+name: Planejar pacote IaC por ambiente
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Ambiente
+        type: choice
+        options: [dev, qa, prd]
+        required: true
+      package_sha:
+        description: SHA completo do commit que gerou o pacote
+        type: string
+        required: true
+      release_run_id:
+        description: ID da execução de Publicar pacote IaC
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/release'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      ARM_USE_OIDC: "true"
+      ARM_USE_CLI: "false"
+      ARM_USE_AZUREAD: "true"
+      TF_STATE_ACCOUNT: ${{ vars.TF_STATE_ACCOUNT }}
+      TF_STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
+      TF_VAR_acr_suffix: ${{ vars.TF_ACR_SUFFIX }}
+      TARGET: ${{ inputs.target }}
+      PACKAGE_SHA: ${{ inputs.package_sha }}
+      RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+    steps:
+      - name: Verificar execução que publicou o pacote
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$PACKAGE_SHA" =~ ^[0-9a-f]{40}$ && "$RELEASE_RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN_ID" |
+            jq -e --arg sha "$PACKAGE_SHA" \
+              '.path == ".github/workflows/iac-release.yml" and
+               .event == "push" and .head_branch == "release" and
+               .head_sha == $sha and .conclusion == "success"'
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.package_sha }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: iac-${{ inputs.package_sha }}
+          path: package
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.release_run_id }}
+      - name: Verificar e extrair o pacote
+        run: |
+          cd package
+          sha256sum --check SHA256SUMS
+          mkdir -p iac
+          tar -xzf "iac-$PACKAGE_SHA.tar.gz" --strip-components=1 -C iac
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.14.3"
+          terraform_wrapper: false
+      - name: Planejar com as variáveis do ambiente
+        run: |
+          case "$TARGET" in
+            dev) tfvars=terraform-iac/dev.tfvars ;;
+            qa) tfvars=terraform-qa/qa.tfvars ;;
+            prd) tfvars=terraform-prd/prd.tfvars ;;
+            *) exit 1 ;;
+          esac
+          state_key="$TARGET.tfstate"
+          terraform -chdir=package/iac init -input=false -lockfile=readonly \
+            -backend-config="storage_account_name=$TF_STATE_ACCOUNT" \
+            -backend-config="container_name=$TF_STATE_CONTAINER" \
+            -backend-config="key=$state_key"
+          terraform -chdir=package/iac plan -input=false -lock=false -refresh=false -no-color \
+            -var-file="$GITHUB_WORKSPACE/$tfvars"
+          {
+            printf 'Commit do pacote: %s\n\n' "$PACKAGE_SHA"
+            printf 'Arquivo e SHA-256: '
+            cat package/SHA256SUMS
+            printf '\nRevisão dos tfvars: %s\n\n' "$PACKAGE_SHA"
+            printf 'Ambiente: %s\n\nVariáveis: %s\n\nChave do estado: %s\n' "$TARGET" "$tfvars" "$state_key"
+          } >> "$GITHUB_STEP_SUMMARY"
