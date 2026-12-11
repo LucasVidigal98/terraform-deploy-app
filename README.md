@@ -2,6 +2,8 @@
 
 Um monorepo que simula cinco repositórios. O Angular chama `/api/hello` na mesma origem e o NGINX encaminha a chamada para o Spring Boot. Na Azure, o NGINX usa o Service interno do backend. O acesso ao front no lab é por `port-forward`.
 
+Para aprender Terraform com o código deste projeto, comece pelo [guia inicial do laboratório](docs/terraform-guia-inicial.md).
+
 | Diretório | Responsabilidade |
 | --- | --- |
 | `frontend/` | Angular, NGINX e imagem do front |
